@@ -31,6 +31,24 @@ func main() {
 				return
 			}
 
+			cmd := exec.Command("go", "build", "-o", "build", ".")
+			cmd.Dir = root + "/.sonor"
+			cmd.Stdin = os.Stdin
+            cmd.Stdout = os.Stdout
+            cmd.Stderr = os.Stderr
+
+			if cmd.Run() == nil {
+				b, err := os.ReadFile(root + "/.sonor/" + "build")
+				
+				if err == nil {
+					os.WriteFile(root + "/build", b, 0644)
+
+					cmd := exec.Command("chmod", "+x", "build")
+					cmd.Dir = root
+					cmd.Run()
+				}
+			}
+
 		case "run":
 			err := BuildProject(root)
 
