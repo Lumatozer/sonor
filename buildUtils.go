@@ -43,3 +43,57 @@ func GetModuleName(root string) string {
 
 	return ""
 }
+
+func CreateBaseStruct(argmap map[string]string) string {
+	out := strings.Builder{}
+
+	out.WriteString("struct{")
+
+	for key, val := range argmap {
+		out.WriteString("\n        Arg_")
+		out.WriteString(key)
+		out.WriteString(" ")
+		out.WriteString(val)
+		out.WriteString(" `json:\"")
+		out.WriteString(key)
+		out.WriteString("\"`")
+	}
+
+	if len(argmap) == 0 {
+		out.WriteString("    }")
+	} else {
+		out.WriteString("\n    }")
+	}
+
+	return out.String()
+}
+
+func CopyProjectToCache(root string) {
+	src := root
+	dst := root + "/.sonor"
+
+	filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".sonor") {
+			return filepath.SkipDir
+		}
+
+		rel, _ := filepath.Rel(src, path)
+		target := filepath.Join(dst, rel)
+
+		if d.IsDir() {
+			return os.MkdirAll(target, 0755)
+		}
+		
+		data, err := os.ReadFile(path)
+
+		if err != nil {
+			return err
+		}
+
+		return os.WriteFile(target, data, 0644)
+	})
+}
