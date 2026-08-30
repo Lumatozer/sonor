@@ -109,10 +109,10 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	src := strings.Trim(string(data), "\n\r\t ")
 	splitIdx := strings.Index(src, "\n") + 1
 	finalSrc := src[:splitIdx] + `
-	import (
-		json_v2_sonor_internal "encoding/json/v2"
-		io_sonor_internal "io"
-	)
+		import (
+			json_v2_sonor_internal "encoding/json/v2"
+			io_sonor_internal "io"
+		)
 	` + src[splitIdx:] + "\n\n"
 
 	data = []byte(finalSrc)

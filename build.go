@@ -34,15 +34,15 @@ func BuildProject(root string) error {
 	sonor_completed_template := strings.Builder{}
 
 	sonor_completed_template.WriteString(`
-package main
+		package main
 
-import (
-	"encoding/json"
-	"io"
-	"net/http"
-	"fmt"
+		import (
+			"encoding/json"
+			"io"
+			"net/http"
+			"fmt"
 
-`)
+	`)
 
 	for _, import_path := range all_imports {
 		sonor_completed_template.WriteString("    " + strings.ReplaceAll(import_path, "/", "_") + " \"" + import_path + "\"\n")
@@ -51,47 +51,45 @@ import (
 	sonor_completed_template.WriteString(")\n\n")
 
 	sonor_completed_template.WriteString(`
+		func make_route_wrapper(route_function func(io.ReadCloser) any) func(http.ResponseWriter, *http.Request) {
+			return func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
 
+				if r.Method != http.MethodPost {
+					w.WriteHeader(http.StatusMethodNotAllowed)
+					json.NewEncoder(w).Encode(map[string]string{
+						"error": "request must be a post request",
+					})
+					return
+				}
 
-func make_route_wrapper(route_function func(io.ReadCloser) any) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+				bodyReader := r.Body
+				defer bodyReader.Close()
 
-		if r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			json.NewEncoder(w).Encode(map[string]string{
-				"error": "request must be a post request",
-			})
-			return
+				output := route_function(bodyReader)
+
+				w.WriteHeader(http.StatusOK)
+
+				err := json.NewEncoder(w).Encode(output)
+
+				if err != nil {
+					w.WriteHeader(http.StatusInternalServerError)
+
+					json.NewEncoder(w).Encode(map[string]string{
+						"error": "failed to encode response data -> " + err.Error(),
+					})
+
+					return
+				}
+			}
 		}
+	`)
 
-		bodyReader := r.Body
-		defer bodyReader.Close()
-
-		output := route_function(bodyReader)
-
-		w.WriteHeader(http.StatusOK)
-
-		err := json.NewEncoder(w).Encode(output)
-
-		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-
-			json.NewEncoder(w).Encode(map[string]string{
-				"error": "failed to encode response data -> " + err.Error(),
-			})
-
-			return
-		}
-	}
-}
-
-`)
 	sonor_completed_template.WriteString(`
-func ServeSonorRoutes(host string, port int) error {
-	mux := http.NewServeMux()
+		func ServeSonorRoutes(host string, port int) error {
+			mux := http.NewServeMux()
 
-`)
+	`)
 
 	for _, route := range all_routes {
 		sonor_completed_template.WriteString("    ")
