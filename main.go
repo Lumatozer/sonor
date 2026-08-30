@@ -8,6 +8,11 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 1 {
+		fmt.Println("run or build command expected")
+		return
+	}
+
 	command := os.Args[1]
 	root := "."
 
