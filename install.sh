@@ -230,7 +230,7 @@ collect_old_binaries() {
             if is_sonor_binary "$binary_path"; then
                 duplicate=0
 
-                for old_binary in "${OLD_BINARIES[@]}"; do
+                for old_binary in "${OLD_BINARIES[@]:-}"; do
                     if [[ "$old_binary" == "$binary_path" ]]; then
                         duplicate=1
                         break
@@ -249,7 +249,7 @@ verify_old_binaries_removable() {
     local old_binary=""
     local old_directory=""
 
-    for old_binary in "${OLD_BINARIES[@]}"; do
+    for old_binary in "${OLD_BINARIES[@]:-}"; do
         old_directory="${old_binary%/*}"
 
         if [[ ! -w "$old_directory" ]]; then
@@ -272,10 +272,10 @@ chmod 755 "$TMP_BINARY" 2>/dev/null || true
 collect_old_binaries
 verify_old_binaries_removable
 
-if (( ${#OLD_BINARIES[@]} > 0 )); then
+if (( ${#OLD_BINARIES[@]:-} > 0 )); then
     printf 'Removing older %s binaries from PATH...\n' "$APP_NAME"
 
-    for old_binary in "${OLD_BINARIES[@]}"; do
+    for old_binary in "${OLD_BINARIES[@]:-}"; do
         printf '    %s\n' "$old_binary"
 
         if ! rm -f "$old_binary"; then
@@ -286,7 +286,7 @@ fi
 
 collect_old_binaries
 
-if (( ${#OLD_BINARIES[@]} > 0 )); then
+if (( ${#OLD_BINARIES[@]:-} > 0 )); then
     die "Some older $APP_NAME binaries could not be removed."
 fi
 
