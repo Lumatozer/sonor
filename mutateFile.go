@@ -116,6 +116,11 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	` + src[splitIdx:] + "\n\n"
 
 	data = []byte(finalSrc)
+	
+	if fn.funcDecl == nil {
+		return []RouteReferenceDetails{}, nil
+	}
+
 	function_name := fn.funcDecl.Name.Name
 
 	if fn.funcDecl.Type.Results == nil || len(fn.funcDecl.Type.Results.List) != 1 || len(fn.funcDecl.Type.Results.List[0].Names) > 1 {
@@ -146,16 +151,12 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	out.WriteString(function_name)
 	out.WriteString("(")
 
-	highest := 0
+	highest := -1
 
 	for key := range fn.argument_positions {
 		if key > highest {
 			highest = key
 		}
-	}
-
-	if highest == 0 {
-		highest = -1
 	}
 
 	arguments_array := make([]string, highest + 1)

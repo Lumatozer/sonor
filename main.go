@@ -36,8 +36,8 @@ func main() {
 				return
 			}
 
-			cmd := exec.Command("go", "build", "-o", "build", ".")
-			cmd.Dir = root + "/.sonor"
+			cmd := exec.Command("go", "build", "-o", "build", "./.sonor")
+			cmd.Dir = root
 			cmd.Stdin = os.Stdin
             cmd.Stdout = os.Stdout
             cmd.Stderr = os.Stderr
@@ -62,12 +62,28 @@ func main() {
 				return
 			}
 
-			cmd := exec.Command("go", "run", ".")
-			cmd.Dir = root + "/.sonor"
+			cmd := exec.Command("go", "build", "-o", "build", "./.sonor")
+			cmd.Dir = root
 			cmd.Stdin = os.Stdin
             cmd.Stdout = os.Stdout
             cmd.Stderr = os.Stderr
-			cmd.Run()
+
+			err = cmd.Run()
+
+			if err != nil {
+				fmt.Println("Unable to build golang project", err.Error())
+				return
+			}
+
+			cmd = exec.Command(root + "/.sonor/" + "build")
+			cmd.Dir = root
+			cmd.Stdin = os.Stdin
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+
+			if err := cmd.Run(); err != nil {
+				fmt.Println(err)
+			}
 
 		case "init":
 			sonor_template := "package main\n\nfunc ServeSonorRoutes(host string, port int) error {\n    return nil\n}"
