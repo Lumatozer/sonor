@@ -28,70 +28,70 @@ func main() {
 	}
 
 	switch command {
-		case "build":
-			err := BuildProject(root)
-			
-			if err != nil {
-				fmt.Println(err)
-				return
-			}
+	case "build":
+		err := BuildProject(root)
 
-			cmd := exec.Command("go", "build", "-o", "build", "./.sonor")
-			cmd.Dir = root
-			cmd.Stdin = os.Stdin
-            cmd.Stdout = os.Stdout
-            cmd.Stderr = os.Stderr
-
-			if cmd.Run() == nil {
-				b, err := os.ReadFile(root + "/.sonor/" + "build")
-				
-				if err == nil {
-					os.WriteFile(root + "/build", b, 0644)
-
-					cmd := exec.Command("chmod", "+x", "build")
-					cmd.Dir = root
-					cmd.Run()
-				}
-			}
-
-		case "run":
-			err := BuildProject(root)
-
-			if err != nil {
-				fmt.Println(err)
-				return
-			}
-
-			cmd := exec.Command("go", "build", "-o", "build", "./.sonor")
-			cmd.Dir = root
-			cmd.Stdin = os.Stdin
-            cmd.Stdout = os.Stdout
-            cmd.Stderr = os.Stderr
-
-			err = cmd.Run()
-
-			if err != nil {
-				fmt.Println("Unable to build golang project", err.Error())
-				return
-			}
-
-			cmd = exec.Command(root + "/.sonor/" + "build")
-			cmd.Dir = root
-			cmd.Stdin = os.Stdin
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-
-			if err := cmd.Run(); err != nil {
-				fmt.Println(err)
-			}
-
-		case "init":
-			sonor_template := "package main\n\nfunc ServeSonorRoutes(host string, port int) error {\n    return nil\n}"
-			os.Mkdir(root + "/routes", 0755)
-			os.WriteFile(root + "/sonor.go", []byte(sonor_template), 0644)
-
-		default:
-			fmt.Println("Command `"+command+"` does not exist.")
+		if err != nil {
+			fmt.Println(err)
 			return
+		}
+
+		cmd := exec.Command("go", "build", "-o", "build", ".")
+		cmd.Dir = root + "/.sonor"
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+
+		if cmd.Run() == nil {
+			b, err := os.ReadFile(root + "/.sonor/" + "build")
+
+			if err == nil {
+				os.WriteFile(root+"/build", b, 0644)
+
+				cmd := exec.Command("chmod", "+x", "build")
+				cmd.Dir = root
+				cmd.Run()
+			}
+		}
+
+	case "run":
+		err := BuildProject(root)
+
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		cmd := exec.Command("go", "build", "-o", "build", ".")
+		cmd.Dir = root + "/.sonor"
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+
+		err = cmd.Run()
+
+		if err != nil {
+			fmt.Println("Unable to build golang project", err.Error())
+			return
+		}
+
+		cmd = exec.Command(root + "/.sonor/" + "build")
+		cmd.Dir = root
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+
+		if err := cmd.Run(); err != nil {
+			fmt.Println(err)
+		}
+
+	case "init":
+		sonor_template := "package main\n\nfunc ServeSonorRoutes(host string, port int) error {\n    return nil\n}"
+		os.Mkdir(root+"/routes", 0755)
+		os.WriteFile(root+"/sonor.go", []byte(sonor_template), 0644)
+
+	default:
+		fmt.Println("Command `" + command + "` does not exist.")
+		return
 	}
 }

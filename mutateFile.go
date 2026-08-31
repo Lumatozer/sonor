@@ -12,9 +12,9 @@ import (
 )
 
 type RouteReferenceDetails struct {
-	Name string
+	Name       string
 	ImportPath string
-	RelPath string
+	RelPath    string
 }
 
 func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDetails, error) {
@@ -40,8 +40,8 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	new_route_functions := []RouteReferenceDetails{}
 
 	type Function_Parsed_Data struct {
-		funcDecl *ast.FuncDecl
-		arguments map[string]string
+		funcDecl           *ast.FuncDecl
+		arguments          map[string]string
 		argument_positions map[int]string
 	}
 
@@ -88,8 +88,8 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 		}
 
 		fn = Function_Parsed_Data{
-			funcDecl: f,
-			arguments: arguments,
+			funcDecl:           f,
+			arguments:          arguments,
 			argument_positions: argument_positions,
 		}
 
@@ -102,7 +102,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	data, err := os.ReadFile(filePath)
 
-	if err != nil { 
+	if err != nil {
 		return nil, err
 	}
 
@@ -116,7 +116,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	` + src[splitIdx:] + "\n\n"
 
 	data = []byte(finalSrc)
-	
+
 	if fn.funcDecl == nil {
 		return []RouteReferenceDetails{}, nil
 	}
@@ -135,7 +135,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	out.WriteString("(body_reader io_sonor_internal.ReadCloser) any {\n")
 
 	base_struct := CreateBaseStruct(fn.arguments)
-	
+
 	out.WriteString("    arguments := ")
 	out.WriteString(base_struct)
 	out.WriteString("{}\n")
@@ -159,7 +159,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 		}
 	}
 
-	arguments_array := make([]string, highest + 1)
+	arguments_array := make([]string, highest+1)
 
 	for key, val := range fn.argument_positions {
 		arguments_array[key] = val
@@ -175,7 +175,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	out.WriteString("\n\n    return out\n}")
 
-	data = append(data, []byte("\n\n" + out.String())...)
+	data = append(data, []byte("\n\n"+out.String())...)
 
 	relDir, err := filepath.Rel(root, filepath.Dir(filePath))
 
@@ -189,5 +189,5 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	os.WriteFile(cacheFilePath, []byte(data), 0644)
 
-	return new_route_functions, nil 
+	return new_route_functions, nil
 }

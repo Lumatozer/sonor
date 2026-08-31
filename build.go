@@ -102,7 +102,7 @@ func BuildProject(root string) error {
 
 	sonor_completed_template.WriteString("\n	return http.ListenAndServe(fmt.Sprintf(\"%s:%d\", host, port), mux)\n}")
 
-	os.WriteFile(root + "/.sonor/sonor.go", []byte(sonor_completed_template.String()), 0644)
+	os.WriteFile(root+"/.sonor/sonor.go", []byte(sonor_completed_template.String()), 0644)
 
 	cmd := exec.Command("go", "fmt", "./...")
 	cmd.Dir = root + "/.sonor"

@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 func GetRouteFiles(root string) []string {
@@ -87,13 +89,42 @@ func CopyProjectToCache(root string) {
 		if d.IsDir() {
 			return os.MkdirAll(target, 0755)
 		}
-		
+
 		data, err := os.ReadFile(path)
 
 		if err != nil {
 			return err
 		}
 
+		if d.Name() == "go.mod" {
+			data, err = adjustReplacePaths(data, path)
+
+			if err != nil {
+				return err
+			}
+		}
+
 		return os.WriteFile(target, data, 0644)
 	})
+}
+
+func adjustReplacePaths(modBytes []byte, modPath string) ([]byte, error) {
+	f, err := modfile.Parse(modPath, modBytes, nil)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, r := range f.Replace {
+		if strings.HasPrefix(r.New.Path, ".") {
+			adjusted := filepath.Join("..", r.New.Path)
+
+			if err := f.AddReplace(r.Old.Path, r.Old.Version, adjusted, r.New.Version); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	f.Cleanup()
+	return f.Format()
 }
