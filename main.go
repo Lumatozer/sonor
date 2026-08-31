@@ -86,9 +86,32 @@ func main() {
 		}
 
 	case "init":
-		sonor_template := "package main\n\nfunc ServeSonorRoutes(host string, port int) error {\n    return nil\n}"
-		os.Mkdir(root+"/routes", 0755)
-		os.WriteFile(root+"/sonor.go", []byte(sonor_template), 0644)
+		sonor_template := `
+			package sonor
+
+			import (
+				"net/http"
+			)
+
+			func ServeSonorRoutes(host string, port int) error {
+				return nil
+			}
+
+			type Request struct {
+				URL          string
+				Payload      map[string]any
+				HTTP_Writer  http.ResponseWriter
+				HTTP_Request *http.Request
+				Forward      bool
+			}
+		`
+		os.Mkdir(root + "/routes", 0755)
+		os.Mkdir(root + "/sonor", 0755)
+		os.WriteFile(root + "/sonor/sonor.go", []byte(sonor_template), 0644)
+
+		cmd := exec.Command("go", "fmt", "./...")
+		cmd.Dir = root
+		cmd.Run()
 
 	default:
 		fmt.Println("Command `" + command + "` does not exist.")
