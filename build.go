@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -185,8 +184,6 @@ func ComputeRouteMiddlewaresString(url string, middlewares map[string]string, mw
 
 		if ok {
 			imported_package_name := "mw_import_" + strings.ReplaceAll(route, "/", "_") + strings.ReplaceAll(import_path, "/", "_")
-
-			fmt.Println(imported_package_name, url)
 
 			if !slices.Contains(*mw_imports_done, imported_package_name) {
 				*mw_imports_done = append(*mw_imports_done, imported_package_name)
