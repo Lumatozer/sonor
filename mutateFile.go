@@ -11,13 +11,21 @@ import (
 	"strings"
 )
 
+func IsFirstByteUpper(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+
+    return s[0] >= 'A' && s[0] <= 'Z'
+}
+
 type RouteReferenceDetails struct {
 	Name       string
 	ImportPath string
 	RelPath    string
 }
 
-func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDetails, error) {
+func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDetails, error) {
 	filePath := root + "/" + rel_path
 	cacheFilePath := root + "/.sonor/" + rel_path
 
@@ -37,7 +45,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 		return nil, err
 	}
 
-	new_route_functions := []RouteReferenceDetails{}
+	new_route_function := RouteReferenceDetails{}
 
 	type Function_Parsed_Data struct {
 		funcDecl           *ast.FuncDecl
@@ -47,6 +55,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	fn := Function_Parsed_Data{}
 	other_function_name := ""
+	any_errors := ""
 
 	ast.Inspect(node, func(n ast.Node) bool {
 		f, ok := n.(*ast.FuncDecl)
@@ -57,6 +66,11 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 		if !strings.Contains(strings.ToLower(f.Name.Name), "_route") {
 			return true // skip if _route is not in function name
+		}
+
+		if !IsFirstByteUpper(f.Name.Name) {
+			any_errors += "Potential route `" + f.Name.Name + "` " + filePath + " is not public.\n"
+			return true
 		}
 
 		arguments := map[string]string{}
@@ -96,6 +110,10 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 		return true
 	})
 
+	if any_errors != "" {
+		return nil, errors.New(strings.Trim(any_errors, "\n"))
+	}
+
 	if other_function_name != "" {
 		return nil, errors.New("function `" + other_function_name + "` " + filePath + " cannot be declared as another route is already declared in that file.")
 	}
@@ -118,7 +136,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 	data = []byte(finalSrc)
 
 	if fn.funcDecl == nil {
-		return []RouteReferenceDetails{}, nil
+		return nil, nil
 	}
 
 	function_name := fn.funcDecl.Name.Name
@@ -129,23 +147,34 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	out := strings.Builder{}
 
-	out.WriteString("func ")
-	out.WriteString("Sonor_internal__")
-	out.WriteString(function_name)
-	out.WriteString("(body_reader io_sonor_internal.ReadCloser) any {\n")
-
 	base_struct := CreateBaseStruct(fn.arguments)
 
+	base_struct_name := "Sonor_internal_" + function_name + "_struct"
+
+	out.WriteString(string("type " + base_struct_name + " " + base_struct + "\n\n"))
+
+	out.WriteString(string("func " + "Sonor_internal__" + function_name + "_body_parser(body_reader io_sonor_internal.ReadCloser) (any, error) {\n"))
+
 	out.WriteString("    arguments := ")
-	out.WriteString(base_struct)
+	out.WriteString(base_struct_name)
 	out.WriteString("{}\n")
 
-	out.WriteString("\n    err := json_v2_sonor_internal.UnmarshalRead(body_reader, &arguments)")
+	out.WriteString("\n    err := json_v2_sonor_internal.UnmarshalRead(body_reader, &arguments)\n")
 	out.WriteString(`
 		if err != nil {
-			return map[string]string{"error": "Unable to parse JSON payload -> " + err.Error()}
+			return nil, err
 		}
 	`)
+
+	out.WriteString("\n\n    return arguments, nil\n}\n\n")
+
+	// Writing actual route function
+
+	out.WriteString(string("func " + "Sonor_internal__" + function_name + "(payload any) any {\n"))
+
+	if len(fn.argument_positions) > 0 {
+		out.WriteString(string("arguments := payload.(" + base_struct_name+")\n\n"))
+	}
 
 	out.WriteString("    out := ")
 	out.WriteString(function_name)
@@ -185,9 +214,9 @@ func GenerateMutatedRouteFile(root string, rel_path string) ([]RouteReferenceDet
 
 	moduleName := GetModuleName(root)
 
-	new_route_functions = append(new_route_functions, RouteReferenceDetails{Name: "Sonor_internal__" + function_name, ImportPath: moduleName + "/" + relDir, RelPath: rel_path})
+	new_route_function = RouteReferenceDetails{Name: "Sonor_internal__" + function_name, ImportPath: moduleName + "/" + relDir, RelPath: rel_path}
 
-	os.WriteFile(cacheFilePath, []byte(data), 0644)
+	os.WriteFile(cacheFilePath, data, 0644)
 
-	return new_route_functions, nil
+	return &new_route_function, nil
 }
