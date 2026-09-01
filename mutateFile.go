@@ -159,8 +159,9 @@ func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDeta
 	out.WriteString(base_struct_name)
 	out.WriteString("{}\n")
 
-	out.WriteString("\n    err := json_v2_sonor_internal.UnmarshalRead(body_reader, &arguments)\n")
 	out.WriteString(`
+		err := json_v2_sonor_internal.UnmarshalRead(body_reader, &arguments)
+
 		if err != nil {
 			return nil, err
 		}

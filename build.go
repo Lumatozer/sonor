@@ -65,7 +65,7 @@ func BuildProject(root string) error {
 			return func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 
-				if r.Method != http.MethodPost {
+				if r.Method != http.MethodPost && r.Method != http.MethodOptions {
 					w.WriteHeader(http.StatusMethodNotAllowed)
 					json.NewEncoder(w).Encode(map[string]string{
 						"error": "request must be a post request",
@@ -76,7 +76,12 @@ func BuildProject(root string) error {
 				bodyReader := r.Body
 				defer bodyReader.Close()
 
-				payload, err := route_parser_function(bodyReader)
+				var payload any
+				var err error
+
+				if r.Method != http.MethodOptions {
+					payload, err = route_parser_function(bodyReader)
+				}
 
 				if err != nil {
 					w.WriteHeader(http.StatusInternalServerError)
