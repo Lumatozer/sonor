@@ -147,7 +147,7 @@ func BuildProject(root string) error {
 
 		route_function := strings.ReplaceAll(route.ImportPath, "/", "_") + "." + route.Name
 
-		sonor_body.WriteString("mux.HandleFunc(\"/" + route_url + "\", make_route_wrapper(" + route_function  + ", " + route_function+ "_body_parser" + ", []func(*sonor.Request){" + middlewares_array_code + "}))")
+		sonor_body.WriteString(string("mux.HandleFunc(\"/" + route_url + "\", make_route_wrapper(" + route_function  + ", " + route_function+ "_body_parser" + ", []func(*sonor.Request){" + middlewares_array_code + "}))"))
 		sonor_body.WriteString("\n")
 	}
 

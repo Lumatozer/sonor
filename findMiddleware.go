@@ -22,11 +22,13 @@ func FindMiddlewares(root string) map[string]string {
 		}
 
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+
 		if err != nil || !hasMiddleware(file, sonorImports(file, module)) {
 			return nil
 		}
 
 		dir, err := filepath.Rel(routesRoot, filepath.Dir(path))
+
 		if err != nil {
 			return nil
 		}
@@ -48,12 +50,15 @@ func FindMiddlewares(root string) map[string]string {
 
 func readModule(goMod string) string {
 	file, err := os.Open(goMod)
+
 	if err != nil {
 		return ""
 	}
+
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
+
 	for scanner.Scan() {
 		if module, ok := strings.CutPrefix(scanner.Text(), "module "); ok {
 			return strings.TrimSpace(module)
@@ -68,17 +73,18 @@ func sonorImports(file *ast.File, module string) map[string]bool {
 
 	for _, imp := range file.Imports {
 		path := strings.Trim(imp.Path.Value, `"`)
+
 		if path != "sonor" && (module == "" || path != module+"/sonor") {
 			continue
 		}
 
 		switch {
-		case imp.Name == nil:
-			names["sonor"] = true
-		case imp.Name.Name == ".":
-			names["."] = true
-		case imp.Name.Name != "_":
-			names[imp.Name.Name] = true
+			case imp.Name == nil:
+				names["sonor"] = true
+			case imp.Name.Name == ".":
+				names["."] = true
+			case imp.Name.Name != "_":
+				names[imp.Name.Name] = true
 		}
 	}
 
@@ -90,11 +96,13 @@ func hasMiddleware(file *ast.File, sonorNames map[string]bool) bool {
 
 	ast.Inspect(file, func(node ast.Node) bool {
 		fn, ok := node.(*ast.FuncDecl)
+
 		if !ok || !isMiddleware(fn) {
 			return true
 		}
 
 		found = isSonorRequest(fn.Type.Params.List[0].Type, sonorNames)
+
 		return !found
 	})
 
@@ -102,26 +110,24 @@ func hasMiddleware(file *ast.File, sonorNames map[string]bool) bool {
 }
 
 func isMiddleware(fn *ast.FuncDecl) bool {
-	return fn.Name.Name == "Middleware" &&
-		fn.Type.Results == nil &&
-		fn.Type.Params.NumFields() == 1
+	return fn.Name.Name == "Middleware" && fn.Type.Results == nil && fn.Type.Params.NumFields() == 1
 }
 
 func isSonorRequest(expr ast.Expr, sonorNames map[string]bool) bool {
 	star, ok := expr.(*ast.StarExpr)
+
 	if !ok {
 		return false
 	}
 
 	switch typeExpr := star.X.(type) {
-	case *ast.SelectorExpr:
-		pkg, ok := typeExpr.X.(*ast.Ident)
-		return ok &&
-			typeExpr.Sel.Name == "Request" &&
-			sonorNames[pkg.Name]
+		case *ast.SelectorExpr:
+			pkg, ok := typeExpr.X.(*ast.Ident)
 
-	case *ast.Ident:
-		return typeExpr.Name == "Request" && sonorNames["."]
+			return ok && typeExpr.Sel.Name == "Request" && sonorNames[pkg.Name]
+
+		case *ast.Ident:
+			return typeExpr.Name == "Request" && sonorNames["."]
 	}
 
 	return false
