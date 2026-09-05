@@ -157,6 +157,8 @@ func BuildProject(root string) error {
 
 	os.WriteFile(root+"/.sonor/sonor.go", []byte(sonor_header.String() + sonor_body.String()), 0644)
 
+	WriteDBIndexes(root + "/.sonor")
+
 	cmd := exec.Command("go", "fmt", "./...")
 	cmd.Dir = root + "/.sonor"
 	cmd.Run()

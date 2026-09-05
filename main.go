@@ -14,6 +14,9 @@ var sonor_types_template string
 //go:embed placeholders/sonor.go
 var sonor_go_main_template string
 
+//go:embed placeholders/sonor/indexes.go
+var sonor_indexes_template string
+
 func main() {
 	if len(os.Args) == 1 {
 		fmt.Println("run or build command expected")
@@ -96,6 +99,7 @@ func main() {
 		os.Mkdir(root + "/routes", 0755)
 		os.Mkdir(root + "/sonor", 0755)
 		os.WriteFile(root + "/sonor/types.go", []byte(sonor_types_template), 0644)
+		os.WriteFile(root + "/sonor/indexes.go", []byte(sonor_indexes_template), 0644)
 		os.WriteFile(root + "/sonor.go", []byte(sonor_go_main_template), 0644)
 
 		cmd := exec.Command("go", "fmt", "./...")
