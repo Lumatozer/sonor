@@ -20,11 +20,11 @@ func BuildProject(root string) error {
     all_imports := []string{}
 
     for _, file_path := range code_files {
-        err := DeferrModify(root + "/.sonor/" + file_path)
+        // err := DeferrModify(root + "/.sonor/" + file_path)
 
-        if err != nil {
-            return err
-        }
+        // if err != nil {
+        //     return err
+        // }
         
         if strings.HasPrefix(root, "/routes/") {
             route, err := GenerateMutatedRouteFile(root, file_path)
