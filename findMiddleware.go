@@ -1,134 +1,135 @@
 package main
 
 import (
-	"bufio"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
-	"path/filepath"
-	"strings"
+    "bufio"
+    "go/ast"
+    "go/parser"
+    "go/token"
+    "os"
+    "path/filepath"
+    "strings"
 )
+
 // AI Written
 
 func FindMiddlewares(root string) map[string]string {
-	routesRoot := filepath.Join(root, "routes")
-	module := readModule(filepath.Join(root, "go.mod"))
-	matches := map[string]string{}
+    routesRoot := filepath.Join(root, "routes")
+    module := readModule(filepath.Join(root, "go.mod"))
+    matches := map[string]string{}
 
-	_ = filepath.WalkDir(routesRoot, func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
-			return nil
-		}
+    _ = filepath.WalkDir(routesRoot, func(path string, entry os.DirEntry, err error) error {
+        if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
+            return nil
+        }
 
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+        file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 
-		if err != nil || !hasMiddleware(file, sonorImports(file, module)) {
-			return nil
-		}
+        if err != nil || !hasMiddleware(file, sonorImports(file, module)) {
+            return nil
+        }
 
-		dir, err := filepath.Rel(routesRoot, filepath.Dir(path))
+        dir, err := filepath.Rel(routesRoot, filepath.Dir(path))
 
-		if err != nil {
-			return nil
-		}
+        if err != nil {
+            return nil
+        }
 
-		route := "/"
-		importPath := module + "/routes"
+        route := "/"
+        importPath := module + "/routes"
 
-		if dir != "." {
-			route = "/" + filepath.ToSlash(dir)
-			importPath += "/" + filepath.ToSlash(dir)
-		}
+        if dir != "." {
+            route = "/" + filepath.ToSlash(dir)
+            importPath += "/" + filepath.ToSlash(dir)
+        }
 
-		matches[route] = importPath
-		return nil
-	})
+        matches[route] = importPath
+        return nil
+    })
 
-	return matches
+    return matches
 }
 
 func readModule(goMod string) string {
-	file, err := os.Open(goMod)
+    file, err := os.Open(goMod)
 
-	if err != nil {
-		return ""
-	}
+    if err != nil {
+        return ""
+    }
 
-	defer file.Close()
+    defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+    scanner := bufio.NewScanner(file)
 
-	for scanner.Scan() {
-		if module, ok := strings.CutPrefix(scanner.Text(), "module "); ok {
-			return strings.TrimSpace(module)
-		}
-	}
+    for scanner.Scan() {
+        if module, ok := strings.CutPrefix(scanner.Text(), "module "); ok {
+            return strings.TrimSpace(module)
+        }
+    }
 
-	return ""
+    return ""
 }
 
 func sonorImports(file *ast.File, module string) map[string]bool {
-	names := map[string]bool{}
+    names := map[string]bool{}
 
-	for _, imp := range file.Imports {
-		path := strings.Trim(imp.Path.Value, `"`)
+    for _, imp := range file.Imports {
+        path := strings.Trim(imp.Path.Value, `"`)
 
-		if path != "sonor" && (module == "" || path != module+"/sonor") {
-			continue
-		}
+        if path != "sonor" && (module == "" || path != module+"/sonor") {
+            continue
+        }
 
-		switch {
-			case imp.Name == nil:
-				names["sonor"] = true
-			case imp.Name.Name == ".":
-				names["."] = true
-			case imp.Name.Name != "_":
-				names[imp.Name.Name] = true
-		}
-	}
+        switch {
+        case imp.Name == nil:
+            names["sonor"] = true
+        case imp.Name.Name == ".":
+            names["."] = true
+        case imp.Name.Name != "_":
+            names[imp.Name.Name] = true
+        }
+    }
 
-	return names
+    return names
 }
 
 func hasMiddleware(file *ast.File, sonorNames map[string]bool) bool {
-	found := false
+    found := false
 
-	ast.Inspect(file, func(node ast.Node) bool {
-		fn, ok := node.(*ast.FuncDecl)
+    ast.Inspect(file, func(node ast.Node) bool {
+        fn, ok := node.(*ast.FuncDecl)
 
-		if !ok || !isMiddleware(fn) {
-			return true
-		}
+        if !ok || !isMiddleware(fn) {
+            return true
+        }
 
-		found = isSonorRequest(fn.Type.Params.List[0].Type, sonorNames)
+        found = isSonorRequest(fn.Type.Params.List[0].Type, sonorNames)
 
-		return !found
-	})
+        return !found
+    })
 
-	return found
+    return found
 }
 
 func isMiddleware(fn *ast.FuncDecl) bool {
-	return fn.Name.Name == "Middleware" && fn.Type.Results == nil && fn.Type.Params.NumFields() == 1
+    return fn.Name.Name == "Middleware" && fn.Type.Results == nil && fn.Type.Params.NumFields() == 1
 }
 
 func isSonorRequest(expr ast.Expr, sonorNames map[string]bool) bool {
-	star, ok := expr.(*ast.StarExpr)
+    star, ok := expr.(*ast.StarExpr)
 
-	if !ok {
-		return false
-	}
+    if !ok {
+        return false
+    }
 
-	switch typeExpr := star.X.(type) {
-		case *ast.SelectorExpr:
-			pkg, ok := typeExpr.X.(*ast.Ident)
+    switch typeExpr := star.X.(type) {
+    case *ast.SelectorExpr:
+        pkg, ok := typeExpr.X.(*ast.Ident)
 
-			return ok && typeExpr.Sel.Name == "Request" && sonorNames[pkg.Name]
+        return ok && typeExpr.Sel.Name == "Request" && sonorNames[pkg.Name]
 
-		case *ast.Ident:
-			return typeExpr.Name == "Request" && sonorNames["."]
-	}
+    case *ast.Ident:
+        return typeExpr.Name == "Request" && sonorNames["."]
+    }
 
-	return false
+    return false
 }
