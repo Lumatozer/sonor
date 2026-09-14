@@ -1,15 +1,15 @@
 package sonor
 
 import (
-    "net/http"
+	"net/http"
 )
 
 type Request struct {
-    URL          string
-    Payload      any
-    HTTP_Writer  http.ResponseWriter
-    HTTP_Request *http.Request
-    Forward      bool
+	URL          string
+	Payload      any
+	HTTP_Writer  http.ResponseWriter
+	HTTP_Request *http.Request
+	Forward      bool
 }
 
 // Its executed whenever any `serr` defined variable in the parent function is not nil.
