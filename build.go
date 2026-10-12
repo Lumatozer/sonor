@@ -14,7 +14,11 @@ func BuildProject(root string) error {
 
 	code_files := GetAllGolangFiles(root)
 
-	middlewares := FindMiddlewares(root)
+	middlewares, err := FindMiddlewares(root)
+
+	if err != nil {
+		return err
+	}
 
 	all_routes := []RouteReferenceDetails{}
 	all_imports := []string{}
@@ -26,7 +30,13 @@ func BuildProject(root string) error {
 		//     return err
 		// }
 		
-		if strings.HasPrefix(root, "/routes/") {
+		if strings.HasPrefix(file_path, "routes/") {
+			err := ErrorWrap(root, file_path)
+
+			if err != nil {
+				return err
+			}
+
 			route, err := GenerateMutatedRouteFile(root, file_path)
 
 			if err != nil {
@@ -61,7 +71,7 @@ func BuildProject(root string) error {
 	sonor_header.WriteString(string("    \"" + module_name + "/sonor\"\n"))
 
 	for _, import_path := range all_imports {
-		sonor_header.WriteString(string("    " + strings.ReplaceAll(import_path, "/", "_") + " \"" + import_path + "\"\n"))
+		sonor_header.WriteString(string("    " + strings.ReplaceAll(strings.ReplaceAll(import_path, "_", "__"), "/", "_") + " \"" + import_path + "\"\n"))
 	}
 
 	sonor_body := strings.Builder{}
@@ -153,7 +163,7 @@ func BuildProject(root string) error {
 
 		sonor_header.WriteString(new_imports)
 
-		route_function := strings.ReplaceAll(route.ImportPath, "/", "_") + "." + route.Name
+		route_function := strings.ReplaceAll(strings.ReplaceAll(route.ImportPath, "_", "__"), "/", "_")+ "." + route.Name
 
 		sonor_body.WriteString(string("mux.HandleFunc(\"/" + route_url + "\", make_route_wrapper(" + route_function + ", " + route_function + "_body_parser" + ", []func(*sonor.Request){" + middlewares_array_code + "}))"))
 		sonor_body.WriteString("\n")

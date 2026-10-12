@@ -14,6 +14,7 @@ die() {
 
 [[ -n "$HOME_DIR" ]] || die "HOME is not set."
 command -v go >/dev/null 2>&1 || die "Go is not installed or is not available in PATH."
+command -v zip >/dev/null 2>&1 || die "zip utility is required to build this project but was not found in PATH."
 
 SYSTEM_NAME="$(uname -s 2>/dev/null || printf '%s' "${OS:-unknown}")"
 IS_WINDOWS=0
@@ -64,7 +65,6 @@ normalize_path() {
 
     if (( IS_WINDOWS )) && command -v cygpath >/dev/null 2>&1; then
         converted="$(cygpath -u "$value" 2>/dev/null || true)"
-
         if [[ -n "$converted" ]]; then
             value="$converted"
         fi
@@ -92,7 +92,6 @@ path_entry_to_directory() {
 
     if (( IS_WINDOWS )) && command -v cygpath >/dev/null 2>&1; then
         converted="$(cygpath -u "$value" 2>/dev/null || true)"
-
         if [[ -n "$converted" ]]; then
             value="$converted"
         fi
@@ -112,30 +111,23 @@ path_entry_to_directory() {
     printf '%s\n' "$value"
 }
 
-PATH_SEPARATOR=":"
+same_path() {
+    [[ "$(normalize_path "$1")" == "$(normalize_path "$2")" ]]
+}
 
+PATH_SEPARATOR=":"
 if (( IS_WINDOWS )) && [[ "${PATH:-}" == *";"* ]]; then
     PATH_SEPARATOR=";"
 fi
 
 PATH_ENTRIES=()
-
 IFS="$PATH_SEPARATOR" read -r -a PATH_ENTRIES <<< "${PATH:-}"
 
 known_directory_is_in_path() {
     local path_entry="$1"
     local known_directory="$2"
-    local path_directory=""
-    local normalized_path_directory=""
-    local normalized_known_directory=""
 
-    path_directory="$(path_entry_to_directory "$path_entry")"
-    known_directory="$(path_entry_to_directory "$known_directory")"
-
-    normalized_path_directory="$(normalize_path "$path_directory")"
-    normalized_known_directory="$(normalize_path "$known_directory")"
-
-    [[ "$normalized_path_directory" == "$normalized_known_directory" ]]
+    same_path "$(path_entry_to_directory "$path_entry")" "$(path_entry_to_directory "$known_directory")"
 }
 
 directory_is_writable() {
@@ -149,11 +141,10 @@ directory_is_writable() {
 }
 
 INSTALL_DIR=""
-
 for known_directory in "${COMMON_DIRS[@]}"; do
-    for path_entry in "${PATH_ENTRIES[@]}"; do
+    for path_entry in ${PATH_ENTRIES[@]+"${PATH_ENTRIES[@]}"}; do
         if known_directory_is_in_path "$path_entry" "$known_directory" && directory_is_writable "$known_directory"; then
-            INSTALL_DIR="$known_directory"
+            INSTALL_DIR="$(path_entry_to_directory "$known_directory")"
             break 2
         fi
     done
@@ -162,11 +153,9 @@ done
 if [[ -z "$INSTALL_DIR" ]]; then
     printf 'Error: no writable known binary directory was found in the current PATH.\n' >&2
     printf '\nKnown directories for this operating system:\n' >&2
-
     for known_directory in "${COMMON_DIRS[@]}"; do
         printf '    %s\n' "$known_directory" >&2
     done
-
     printf '\nNo sudo was used.\n' >&2
     exit 1
 fi
@@ -188,18 +177,15 @@ cleanup() {
 
 trap cleanup EXIT
 
-TMP_DIR="$(mktemp -d "$INSTALL_DIR/.${APP_NAME}-build.XXXXXX" 2>/dev/null)" || die "Could not create a temporary build directory."
+TMP_DIR="$(mktemp -d "${INSTALL_DIR}/.${APP_NAME}-build.XXXXXX" 2>/dev/null)" || die "Could not create a temporary build directory."
 TMP_BINARY="$TMP_DIR/$BINARY_NAME"
 
 is_sonor_binary() {
     local binary_path="$1"
-
     [[ -f "$binary_path" ]] || return 1
-
     if (( IS_WINDOWS )); then
         return 0
     fi
-
     [[ -x "$binary_path" ]]
 }
 
@@ -215,23 +201,25 @@ collect_old_binaries() {
 
     OLD_BINARIES=()
 
-    for path_entry in "${PATH_ENTRIES[@]}"; do
+    for path_entry in ${PATH_ENTRIES[@]+"${PATH_ENTRIES[@]}"}; do
         directory="$(path_entry_to_directory "$path_entry")"
-
         [[ -d "$directory" ]] || continue
 
         for binary_name in "${BINARY_NAMES[@]}"; do
             binary_path="$directory/$binary_name"
 
-            if [[ -n "${TMP_BINARY:-}" && "$binary_path" == "$TMP_BINARY" ]]; then
+            if same_path "$binary_path" "$TARGET_BINARY"; then
+                continue
+            fi
+
+            if [[ -n "$TMP_BINARY" ]] && same_path "$binary_path" "$TMP_BINARY"; then
                 continue
             fi
 
             if is_sonor_binary "$binary_path"; then
                 duplicate=0
-
-                for old_binary in "${OLD_BINARIES[@]:-}"; do
-                    if [[ "$old_binary" == "$binary_path" ]]; then
+                for old_binary in ${OLD_BINARIES[@]+"${OLD_BINARIES[@]}"}; do
+                    if same_path "$old_binary" "$binary_path"; then
                         duplicate=1
                         break
                     fi
@@ -249,21 +237,42 @@ verify_old_binaries_removable() {
     local old_binary=""
     local old_directory=""
 
-    for old_binary in "${OLD_BINARIES[@]:-}"; do
+    for old_binary in ${OLD_BINARIES[@]+"${OLD_BINARIES[@]}"}; do
         old_directory="${old_binary%/*}"
-
         if [[ ! -w "$old_directory" ]]; then
             die "Cannot remove old binary without elevated permissions: $old_binary"
         fi
     done
 }
 
+if [[ ! -f "$PROJECT_DIR/go.mod" ]]; then
+    printf 'go.mod not found in %s. Checking parent directory...\n' "$PROJECT_DIR"
+    PROJECT_DIR="$(cd "$PROJECT_DIR/.." && pwd -P)"
+
+    if [[ ! -f "$PROJECT_DIR/go.mod" ]]; then
+        die "Could not find go.mod in either the script directory or its parent directory."
+    fi
+fi
+
+if [[ -d "$PROJECT_DIR/placeholders" ]]; then
+    PLACEHOLDERS_DIR="$PROJECT_DIR/placeholders"
+elif [[ -d "$PROJECT_DIR/../placeholders" ]]; then
+    PLACEHOLDERS_DIR="$(cd "$PROJECT_DIR/../placeholders" && pwd -P)"
+else
+    die "Placeholders folder could not be found anywhere relative to $PROJECT_DIR"
+fi
+
+CACHE_DIR="$PROJECT_DIR/cache"
+ARCHIVE_PATH="$CACHE_DIR/placeholders_sonor.zip"
+
+mkdir -p "$CACHE_DIR" || die "Could not create cache directory: $CACHE_DIR"
+rm -f "$ARCHIVE_PATH" || die "Could not remove stale archive: $ARCHIVE_PATH"
+
+( cd "$PLACEHOLDERS_DIR" && zip -qr "$ARCHIVE_PATH" . ) || die "Failed to create compressed build cache archive."
+
 printf 'Building %s from %s...\n' "$BINARY_NAME" "$PROJECT_DIR"
 
-(
-    cd "$PROJECT_DIR"
-    go build -o "$TMP_BINARY" .
-) || die "go build failed."
+( cd "$PROJECT_DIR" && go build -o "$TMP_BINARY" . ) || die "go build failed."
 
 [[ -f "$TMP_BINARY" ]] || die "Go did not produce $TMP_BINARY."
 
@@ -272,33 +281,30 @@ chmod 755 "$TMP_BINARY" 2>/dev/null || true
 collect_old_binaries
 verify_old_binaries_removable
 
-if (( ${#OLD_BINARIES[@]:-} > 0 )); then
+if ! mv -f "$TMP_BINARY" "$TARGET_BINARY"; then
+    if (( IS_WINDOWS )); then
+        die "Could not install $TARGET_BINARY. Stop $APP_NAME if it is currently running and try again."
+    fi
+    die "Could not install $TARGET_BINARY."
+fi
+
+chmod 755 "$TARGET_BINARY" 2>/dev/null || true
+
+if (( ${#OLD_BINARIES[@]} > 0 )); then
     printf 'Removing older %s binaries from PATH...\n' "$APP_NAME"
 
-    for old_binary in "${OLD_BINARIES[@]:-}"; do
+    for old_binary in "${OLD_BINARIES[@]}"; do
         printf '    %s\n' "$old_binary"
-
-        if ! rm -f "$old_binary"; then
-            die "Could not remove old binary: $old_binary"
-        fi
+        rm -f "$old_binary" || die "Could not remove old binary: $old_binary"
     done
 fi
 
 collect_old_binaries
 
-if (( ${#OLD_BINARIES[@]:-} > 0 )); then
+if (( ${#OLD_BINARIES[@]} > 0 )); then
     die "Some older $APP_NAME binaries could not be removed."
 fi
 
-if ! mv -f "$TMP_BINARY" "$TARGET_BINARY"; then
-    if (( IS_WINDOWS )); then
-        die "Could not install $TARGET_BINARY. Stop $APP_NAME if it is currently running and try again."
-    fi
-
-    die "Could not install $TARGET_BINARY."
-fi
-
-chmod 755 "$TARGET_BINARY" 2>/dev/null || true
 hash -r 2>/dev/null || true
 
 printf 'Installed %s at %s\n' "$APP_NAME" "$TARGET_BINARY"
