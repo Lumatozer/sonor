@@ -1,4 +1,4 @@
-package indexes
+package sonor_indexes
 
 // Overwritten
 

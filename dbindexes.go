@@ -92,7 +92,7 @@ func WriteDBIndexes(root_cache string) {
 
 	out_file_data := strings.Builder{}
 	out_file_data.WriteString(`
-	package indexes
+	package sonor_indexes
 
 	type Index struct {
 		Struct_Name    string

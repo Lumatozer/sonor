@@ -1,4 +1,4 @@
-package error
+package sonor_error
 
 import "sonor/sonor_structs"
 
