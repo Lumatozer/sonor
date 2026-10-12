@@ -92,7 +92,7 @@ func WriteDBIndexes(root_cache string) {
 
 	out_file_data := strings.Builder{}
 	out_file_data.WriteString(`
-	package sonor
+	package indexes
 
 	type Index struct {
 		Struct_Name    string
@@ -109,5 +109,5 @@ func WriteDBIndexes(root_cache string) {
 
 	out_file_data.WriteString("}\n}")
 
-	os.WriteFile(root_cache+"/sonor/indexes.go", []byte(out_file_data.String()), 0644)
+	os.WriteFile(root_cache+"/sonor/indexes/indexes.go", []byte(out_file_data.String()), 0644)
 }

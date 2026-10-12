@@ -77,7 +77,7 @@ func main() {
 			err = cmd.Run()
 
 			if err != nil {
-				fmt.Println("Unable to build golang project", err.Error())
+				fmt.Println("error: Unable to build golang project", err.Error())
 				return
 			}
 
@@ -101,6 +101,14 @@ func main() {
 			UnzipBytes(placeholders_zip_bytes, root + "/sonor")
 
 			cmd := exec.Command("go", "fmt", "./...")
+			cmd.Dir = root
+			cmd.Run()
+
+			cmd = exec.Command("go", "mod", "edit", "-replace", "sonor=./sonor")
+			cmd.Dir = root
+			cmd.Run()
+
+			cmd = exec.Command("go", "mod", "tidy")
 			cmd.Dir = root
 			cmd.Run()
 

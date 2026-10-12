@@ -10,8 +10,6 @@ import (
 func BuildProject(root string) error {
 	CopyProjectToCache(root)
 
-	module_name := GetModuleName(root)
-
 	code_files := GetAllGolangFiles(root)
 
 	middlewares, err := FindMiddlewares(root)
@@ -58,7 +56,7 @@ func BuildProject(root string) error {
 	sonor_header := strings.Builder{}
 
 	sonor_header.WriteString(`
-		package main
+		package sonor
 
 		import (
 			"encoding/json"
@@ -68,7 +66,7 @@ func BuildProject(root string) error {
 
 	`)
 
-	sonor_header.WriteString(string("    \"" + module_name + "/sonor\"\n"))
+	sonor_header.WriteString(string("    \"sonor/sonor_structs\"\n"))
 
 	for _, import_path := range all_imports {
 		sonor_header.WriteString(string("    " + strings.ReplaceAll(strings.ReplaceAll(import_path, "_", "__"), "/", "_") + " \"" + import_path + "\"\n"))
@@ -79,7 +77,7 @@ func BuildProject(root string) error {
 	sonor_body.WriteString("\n\n")
 
 	sonor_body.WriteString(`
-		func make_route_wrapper(route_function func(any) any, route_parser_function func(io.ReadCloser)(any, error), middlewares []func(*sonor.Request)) func(http.ResponseWriter, *http.Request) {
+		func make_route_wrapper(route_function func(any) any, route_parser_function func(io.ReadCloser)(any, error), middlewares []func(*sonor_structs.Request)) func(http.ResponseWriter, *http.Request) {
 			return func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 
@@ -111,7 +109,7 @@ func BuildProject(root string) error {
 					return
 				}
 
-				mw_request := sonor.Request{
+				mw_request := sonor_structs.Request{
 					URL: r.URL.Path,
 					Payload: payload,
 					HTTP_Writer: w,
@@ -177,7 +175,7 @@ func BuildProject(root string) error {
 
 	WriteDBIndexes(root + "/.sonor")
 
-	cmd := exec.Command("go", "fmt", "./...")
+	cmd := exec.Command("gofmt", "-w", "-s", ".")
 	cmd.Dir = root + "/.sonor"
 	cmd.Run()
 

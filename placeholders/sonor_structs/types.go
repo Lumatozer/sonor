@@ -1,4 +1,4 @@
-package static_structs
+package sonor_structs
 
 // Not overwritten
 

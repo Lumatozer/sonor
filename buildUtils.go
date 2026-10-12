@@ -13,10 +13,11 @@ import (
 	"go/parser"
 	"go/token"
 
-	"golang.org/x/mod/modfile"
 	"archive/zip"
 	"bytes"
 	"io"
+
+	"golang.org/x/mod/modfile"
 )
 
 func GetAllGolangFiles(root string) []string {
@@ -125,7 +126,7 @@ func adjustReplacePaths(modBytes []byte, modPath string) ([]byte, error) {
 	}
 
 	for _, r := range f.Replace {
-		if strings.HasPrefix(r.New.Path, ".") {
+		if r.New.Path != "./sonor" && strings.HasPrefix(r.New.Path, ".") {
 			adjusted := filepath.Join("..", r.New.Path)
 
 			if err := f.AddReplace(r.Old.Path, r.Old.Version, adjusted, r.New.Version); err != nil {
@@ -205,7 +206,7 @@ func sonorImports(file *ast.File, module string) (map[string]bool, error) {
 	for _, imp := range file.Imports {
 		path := strings.Trim(imp.Path.Value, `"`)
 
-		if path != "sonor" && path != module+"/sonor" {
+		if path != "sonor" {
 			continue
 		}
 

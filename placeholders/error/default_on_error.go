@@ -2,9 +2,9 @@ package error
 
 import (
 	"fmt"
-	"sonor/static_structs"
+	"sonor/sonor_structs"
 )
 
-func debug_on_error(ctx static_structs.ErrorContext) {
+func debug_on_error(ctx sonor_structs.ErrorContext) {
 	fmt.Println(ctx.RawError.Error())
 }
