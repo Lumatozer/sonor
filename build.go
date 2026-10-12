@@ -173,7 +173,7 @@ func BuildProject(root string) error {
 
 	sonor_header.WriteString(")\n\n")
 
-	os.WriteFile(root+"/.sonor/sonor.go", []byte(sonor_header.String()+sonor_body.String()), 0644)
+	os.WriteFile(root+"/.sonor/sonor/sonor.go", []byte(sonor_header.String()+sonor_body.String()), 0644)
 
 	WriteDBIndexes(root + "/.sonor")
 
