@@ -9,6 +9,7 @@ import (
 )
 
 func ErrorWrap(root string, rel_path string) error {
+	return nil
 	original_path := root + "/" + rel_path
 	build_path := root + "/.sonor/" + rel_path
 

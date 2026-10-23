@@ -1,11 +1,17 @@
 package sonor_error
 
-import "sonor/sonor_structs"
+// Not overwritten
 
-// Transpiled to check if not nil then qualifying function immediately returns with error
-var SonorError error
+import (
+	"fmt"
+	"sonor/sonor_structs"
+)
 
 // Called whenever sonor.Error is set to a non-nil value
 //
 // Use this for things like logging etc.
 var OnError func(sonor_structs.ErrorContext) = debug_on_error
+
+func debug_on_error(ctx sonor_structs.ErrorContext) {
+	fmt.Println(ctx.RawError.Error())
+}

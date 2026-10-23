@@ -73,9 +73,7 @@ func BuildProject(root string) error {
 	}
 
 	sonor_body := strings.Builder{}
-
-	sonor_body.WriteString("\n\n")
-
+	
 	sonor_body.WriteString(`
 		func make_route_wrapper(route_function func(any) any, route_parser_function func(io.ReadCloser)(any, error), middlewares []func(*sonor_structs.Request)) func(http.ResponseWriter, *http.Request) {
 			return func(w http.ResponseWriter, r *http.Request) {
@@ -142,9 +140,7 @@ func BuildProject(root string) error {
 				}
 			}
 		}
-	`)
 
-	sonor_body.WriteString(`
 		func ServeSonorRoutes(host string, port int) error {
 			mux := http.NewServeMux()
 
@@ -153,7 +149,6 @@ func BuildProject(root string) error {
 	mw_imports_done := []string{}
 
 	for _, route := range all_routes {
-		sonor_body.WriteString("    ")
 
 		route_url := strings.TrimSuffix(strings.TrimPrefix(route.RelPath, "routes/"), ".go")
 
@@ -163,15 +158,13 @@ func BuildProject(root string) error {
 
 		route_function := strings.ReplaceAll(strings.ReplaceAll(route.ImportPath, "_", "__"), "/", "_")+ "." + route.Name
 
-		sonor_body.WriteString(string("mux.HandleFunc(\"/" + route_url + "\", make_route_wrapper(" + route_function + ", " + route_function + "_body_parser" + ", []func(*sonor.Request){" + middlewares_array_code + "}))"))
-		sonor_body.WriteString("\n")
+		sonor_body.WriteString(string("mux.HandleFunc(\"/" + route_url + "\", make_route_wrapper(" + route_function + ", " + route_function + "_body_parser" + ", []func(*sonor_structs.Request){" + middlewares_array_code + "}))\n"))
 	}
 
-	sonor_body.WriteString("\n    return http.ListenAndServe(fmt.Sprintf(\"%s:%d\", host, port), mux)\n}")
-
 	sonor_header.WriteString(")\n\n")
+	sonor_body.WriteString("\nreturn http.ListenAndServe(fmt.Sprintf(\"%s:%d\", host, port), mux)\n}")
 
-	os.WriteFile(root+"/.sonor/sonor/sonor.go", []byte(sonor_header.String()+sonor_body.String()), 0644)
+	os.WriteFile(root+"/.sonor/sonor/sonor.go", []byte(sonor_header.String() + sonor_body.String()), 0644)
 
 	WriteDBIndexes(root + "/.sonor")
 

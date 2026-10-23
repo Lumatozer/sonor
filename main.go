@@ -35,6 +35,8 @@ func main() {
 
 	switch command {
 		case "build":
+			project_init(root)
+
 			err := BuildProject(root)
 
 			if err != nil {
@@ -61,6 +63,8 @@ func main() {
 			}
 
 		case "run":
+			project_init(root)
+
 			err := BuildProject(root)
 
 			if err != nil {
@@ -92,28 +96,32 @@ func main() {
 			}
 
 		case "init":
-			os.RemoveAll(root + "/routes")
-			os.Mkdir(root+"/routes", 0755)
-
-			os.RemoveAll(root + "/sonor")
-			os.Mkdir(root+"/sonor", 0755)
-
-			UnzipBytes(placeholders_zip_bytes, root + "/sonor")
-
-			cmd := exec.Command("go", "fmt", "./...")
-			cmd.Dir = root
-			cmd.Run()
-
-			cmd = exec.Command("go", "mod", "edit", "-replace", "sonor=./sonor")
-			cmd.Dir = root
-			cmd.Run()
-
-			cmd = exec.Command("go", "mod", "tidy")
-			cmd.Dir = root
-			cmd.Run()
+			project_init(root)
 
 		default:
 			fmt.Println("Command `" + command + "` does not exist.")
 			return
 	}
+}
+
+func project_init(root string) {
+	os.RemoveAll(root + "/routes")
+	os.Mkdir(root+"/routes", 0755)
+
+	os.RemoveAll(root + "/sonor")
+	os.Mkdir(root+"/sonor", 0755)
+
+	UnzipBytes(placeholders_zip_bytes, root + "/sonor")
+
+	cmd := exec.Command("go", "fmt", "./...")
+	cmd.Dir = root
+	cmd.Run()
+
+	cmd = exec.Command("go", "mod", "edit", "-replace", "sonor=./sonor")
+	cmd.Dir = root
+	cmd.Run()
+
+	cmd = exec.Command("go", "mod", "tidy")
+	cmd.Dir = root
+	cmd.Run()
 }
