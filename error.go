@@ -12,33 +12,21 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-var current_file_set *token.FileSet
-
-func ErrorWrap(root string, rel_path string) (out_err error) {
+func ErrorWrap(root string, rel_path string, pkgs []*packages.Package) (out_err error) {
 	original_path := root + "/" + rel_path
 	build_path := root + "/.sonor/" + rel_path
-
-	cfg := &packages.Config{
-		Mode: packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
-		Dir:  filepath.Dir(original_path), 
-	}
-
-	pkgs, err := packages.Load(cfg, ".")
-	if err != nil {
-		return err
-	}
 
 	var file_ast *ast.File
 	var info *types.Info
 	var pkg_fset *token.FileSet
 
 	for _, pkg := range pkgs {
-		pkg_fset = pkg.Fset
 		for _, syntax := range pkg.Syntax {
-			filename := pkg.Fset.Position(syntax.Pos()).Filename
-			if filepath.Clean(filename) == filepath.Clean(original_path) {
+			filename, _ := filepath.EvalSymlinks(pkg.Fset.Position(syntax.Pos()).Filename)
+			if filename == root + "/" + rel_path {
 				file_ast = syntax
 				info = pkg.TypesInfo
+				pkg_fset = pkg.Fset
 				break
 			}
 		}
@@ -48,17 +36,19 @@ func ErrorWrap(root string, rel_path string) (out_err error) {
 	}
 
 	if file_ast == nil {
-		return errors.New("file not found in parsed package")
+		return errors.New("file not found in parsed package: " + original_path)
 	}
 
-	current_file_set = pkg_fset
+	EW_Offset := func(pos token.Pos) int {
+		return pkg_fset.Position(pos).Offset
+	}
 
 	patches := []Patch{}
 
 	ast.Inspect(file_ast, func(node ast.Node) bool {
 		switch n := node.(type) {
 			case *ast.FuncLit:
-				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info)
+				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info, EW_Offset)
 
 				if err != nil {
 					out_err = err
@@ -67,7 +57,7 @@ func ErrorWrap(root string, rel_path string) (out_err error) {
 
 				patches = append(patches, out...)
 			case *ast.FuncDecl:
-				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info)
+				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info, EW_Offset)
 
 				if err != nil {
 					out_err = err
@@ -83,11 +73,11 @@ func ErrorWrap(root string, rel_path string) (out_err error) {
 	ast.Inspect(file_ast, func(node ast.Node) bool {
 		switch n := node.(type) {
 			case *ast.BlockStmt:
-				patches = append(patches, EW_Statements(n.List, info)...)
+				patches = append(patches, EW_Statements(n.List, info, EW_Offset)...)
 			case *ast.CaseClause:
-				patches = append(patches, EW_Statements(n.Body, info)...)
+				patches = append(patches, EW_Statements(n.Body, info, EW_Offset)...)
 			case *ast.CommClause:
-				patches = append(patches, EW_Statements(n.Body, info)...)
+				patches = append(patches, EW_Statements(n.Body, info, EW_Offset)...)
 		}
 
 		return true
@@ -100,7 +90,7 @@ func ErrorWrap(root string, rel_path string) (out_err error) {
 	return nil
 }
 
-func EW_Statements(statements []ast.Stmt, info *types.Info) []Patch {
+func EW_Statements(statements []ast.Stmt, info *types.Info, EW_Offset func(pos token.Pos) int) []Patch {
 	out := []Patch{}
 
 	for _, s := range statements {
@@ -156,7 +146,7 @@ func EW_Statements(statements []ast.Stmt, info *types.Info) []Patch {
 	return out
 }
 
-func EW_Patch_FN_Naked_Returns(field_list *ast.FieldList, info *types.Info) (out []Patch, err error) {
+func EW_Patch_FN_Naked_Returns(field_list *ast.FieldList, info *types.Info, EW_Offset func(pos token.Pos) int) (out []Patch, err error) {
 	if field_list == nil || (len(field_list.List) != 0 && len(field_list.List[0].Names) != 0) {
 		return
 	}
@@ -234,8 +224,4 @@ func EW_Field_Is_Any(info *types.Info, field *ast.Field) bool {
 	iface, ok := t.Underlying().(*types.Interface)
 
 	return ok && iface.NumMethods() == 0
-}
-
-func EW_Offset(pos token.Pos) int {
-	return current_file_set.Position(pos).Offset
 }

@@ -5,6 +5,9 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
+
+	"golang.org/x/tools/go/packages"
 )
 
 func BuildProject(root string) error {
@@ -18,32 +21,67 @@ func BuildProject(root string) error {
 		return err
 	}
 
+	all_mutex := sync.Mutex{}
 	all_routes := []RouteReferenceDetails{}
 	all_imports := []string{}
+	done_count := 0
 
-	for _, file_path := range code_files {
-		if strings.HasPrefix(file_path, "routes/") {
-			err := ErrorWrap(root, file_path)
+	cfg := &packages.Config{
+		Mode: packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
+		Dir:  root, 
+	}
+
+	pkgs, err := packages.Load(cfg, "./...")
+
+	if err != nil {
+		return err
+	}
+
+	for _, fp := range code_files {
+		go func(file_path string) {
+			err := ErrorWrap(root, file_path, pkgs)
 
 			if err != nil {
-				return err
+				panic(err)
 			}
 
-			route, err := GenerateMutatedRouteFile(root, file_path)
+			locked := false
 
-			if err != nil {
-				return err
+			if strings.HasPrefix(file_path, "routes/") {
+				route, err := GenerateMutatedRouteFile(root, file_path)
+
+				if err != nil {
+					panic(err)
+				}
+
+				all_mutex.Lock()
+				locked = true
+		
+				if route == nil {
+					done_count+=1
+					all_mutex.Unlock()
+					return 
+				}
+		
+				if !slices.Contains(all_imports, route.ImportPath) {
+					all_imports = append(all_imports, route.ImportPath)
+				}
+		
+				all_routes = append(all_routes, *route)
 			}
-	
-			if route == nil {
-				continue
+
+			if !locked {
+				all_mutex.Lock()
 			}
-	
-			if !slices.Contains(all_imports, route.ImportPath) {
-				all_imports = append(all_imports, route.ImportPath)
-			}
-	
-			all_routes = append(all_routes, *route)
+
+			done_count+=1
+			all_mutex.Unlock()
+		}(fp)
+	}
+
+	for {
+		if done_count == len(code_files) {
+			break
 		}
 	}
 

@@ -25,7 +25,23 @@ func GetAllGolangFiles(root string) []string {
 	var files []string
 
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(d.Name(), ".go") {
+		if err != nil {
+			return nil
+		}
+
+		if d.IsDir() {
+			if path != root {
+				if d.Name() == ".sonor" {
+					return filepath.SkipDir
+				}
+				if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+
+		if strings.HasSuffix(d.Name(), ".go") {
 			if rel, err := filepath.Rel(root, path); err == nil {
 				files = append(files, rel)
 			}
@@ -36,7 +52,6 @@ func GetAllGolangFiles(root string) []string {
 
 	return files
 }
-
 func GetModuleName(root string) string {
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 
