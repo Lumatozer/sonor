@@ -76,6 +76,8 @@ func WriteDBIndexes(root_cache string) {
 					}
 
 					out += "\", Tag: \"" + strings.ReplaceAll(tagValue, "\"", "\\\"") + "\" }, "
+
+					indexes_declarations.WriteString(out)
 				}
 			}
 		}
@@ -87,7 +89,7 @@ func WriteDBIndexes(root_cache string) {
 	out_file_data.WriteString(`
 	package sonor_indexes
 
-	type Index struct {
+	type Sonor_Index struct {
 		Struct_Name    string
 		Field_Name     string
 		IsUnique       bool
@@ -95,12 +97,12 @@ func WriteDBIndexes(root_cache string) {
 		Tag            string
 	}
 
-	func GetIndexes() []Index {
-		return []Index{`)
+	func GetIndexes() []Sonor_Index {
+		return []Sonor_Index{`)
 
 	out_file_data.WriteString(indexes_declarations.String())
 
 	out_file_data.WriteString("}\n}")
 
-	os.WriteFile(root_cache+"/sonor/indexes/indexes.go", []byte(out_file_data.String()), 0644)
+	os.WriteFile(root_cache+"/sonor/sonor_indexes/indexes.go", []byte(out_file_data.String()), 0644)
 }
