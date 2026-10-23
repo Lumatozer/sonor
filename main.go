@@ -110,17 +110,21 @@ func project_init(root string) {
 	os.RemoveAll(root + "/sonor")
 	os.Mkdir(root+"/sonor", 0755)
 
-	UnzipBytes(placeholders_zip_bytes, root + "/sonor")
+	UnzipPlaceholders(placeholders_zip_bytes, root + "/sonor")
 
 	cmd := exec.Command("go", "fmt", "./...")
 	cmd.Dir = root
 	cmd.Run()
 
-	cmd = exec.Command("go", "mod", "edit", "-replace", "sonor=./sonor")
+	cmd = exec.Command("go", "mod", "tidy")
 	cmd.Dir = root
 	cmd.Run()
 
-	cmd = exec.Command("go", "mod", "tidy")
+	cmd = exec.Command("go", "mod", "edit", "-require", "sonor@v0.0.0")
+    cmd.Dir = root
+    cmd.Run()
+
+	cmd = exec.Command("go", "mod", "edit", "-replace", "sonor=./sonor")
 	cmd.Dir = root
 	cmd.Run()
 }

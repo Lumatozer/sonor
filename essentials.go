@@ -65,7 +65,7 @@ func adjustReplacePaths(modBytes []byte, modPath string) ([]byte, error) {
 	}
 
 	for _, r := range f.Replace {
-		if r.New.Path != "./sonor" && strings.HasPrefix(r.New.Path, ".") {
+		if !strings.HasPrefix(r.New.Path, "./sonor") {
 			adjusted := filepath.Join("..", r.New.Path)
 
 			if err := f.AddReplace(r.Old.Path, r.Old.Version, adjusted, r.New.Version); err != nil {
@@ -199,8 +199,9 @@ func isSonorRequest(expr ast.Expr, sonorNames map[string]bool) bool {
 	return false
 }
 
-func UnzipBytes(zipData []byte, destDir string) error {
+func UnzipPlaceholders(zipData []byte, destDir string) error {
 	zr, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
+
 	if err != nil {
 		return err
 	}
@@ -223,6 +224,7 @@ func UnzipBytes(zipData []byte, destDir string) error {
 			return err
 		}
 	}
+
 	return nil
 }
 

@@ -19,8 +19,4 @@ OUT="$ABS_ROOT/cache/placeholders_sonor.zip"
 
 rm -f "$OUT"
 
-(cd "$S" && zip -qr "$OUT" . -x "go.mod" "./go.mod")
-
-if zipinfo -1 "$OUT" | grep -qx "go.mod"; then
-    echo "FAIL: go.mod still in archive" && exit 1
-fi
+(cd "$S" && zip -qr "$OUT" *)
