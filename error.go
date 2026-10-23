@@ -3,12 +3,13 @@ package main
 import (
 	"errors"
 	"go/ast"
-	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"golang.org/x/tools/go/packages"
 )
 
 var current_file_set *token.FileSet
@@ -17,27 +18,40 @@ func ErrorWrap(root string, rel_path string) (out_err error) {
 	original_path := root + "/" + rel_path
 	build_path := root + "/.sonor/" + rel_path
 
-	current_file_set = token.NewFileSet()
+	cfg := &packages.Config{
+		Mode: packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
+		Dir:  filepath.Dir(original_path), 
+	}
 
-	file_ast, err := parser.ParseFile(current_file_set, original_path, nil, 0)
-
+	pkgs, err := packages.Load(cfg, ".")
 	if err != nil {
 		return err
 	}
 
-	info := &types.Info{
-		Defs:  map[*ast.Ident]types.Object{},
-		Uses:  map[*ast.Ident]types.Object{},
-		Types: map[ast.Expr]types.TypeAndValue{},
+	var file_ast *ast.File
+	var info *types.Info
+	var pkg_fset *token.FileSet
+
+	for _, pkg := range pkgs {
+		pkg_fset = pkg.Fset
+		for _, syntax := range pkg.Syntax {
+			filename := pkg.Fset.Position(syntax.Pos()).Filename
+			if filepath.Clean(filename) == filepath.Clean(original_path) {
+				file_ast = syntax
+				info = pkg.TypesInfo
+				break
+			}
+		}
+		if file_ast != nil {
+			break
+		}
 	}
 
-	cfg := &types.Config{Importer: importer.Default()}
-
-	_, err = cfg.Check("pkg", current_file_set, []*ast.File{file_ast}, info)
-
-	if err != nil {
-		return err
+	if file_ast == nil {
+		return errors.New("file not found in parsed package")
 	}
+
+	current_file_set = pkg_fset
 
 	patches := []Patch{}
 
@@ -143,7 +157,7 @@ func EW_Statements(statements []ast.Stmt, info *types.Info) []Patch {
 }
 
 func EW_Patch_FN_Naked_Returns(field_list *ast.FieldList, info *types.Info) (out []Patch, err error) {
-	if len(field_list.List) != 0 && len(field_list.List[0].Names) != 0 {
+	if field_list == nil || (len(field_list.List) != 0 && len(field_list.List[0].Names) != 0) {
 		return
 	}
 

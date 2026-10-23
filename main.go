@@ -40,7 +40,6 @@ func main() {
 			err := BuildProject(root)
 
 			if err != nil {
-				fmt.Println(err)
 				return
 			}
 
