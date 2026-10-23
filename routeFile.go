@@ -39,7 +39,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDeta
 
 	fset := token.NewFileSet()
 
-	node, err := parser.ParseFile(fset, filePath, nil, 0)
+	node, err := parser.ParseFile(fset, cacheFilePath, nil, 0)
 
 	if err != nil {
 		return nil, err
@@ -118,7 +118,7 @@ func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDeta
 		return nil, errors.New("function `" + other_function_name + "` " + filePath + " cannot be declared as another route is already declared in that file.")
 	}
 
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(cacheFilePath)
 
 	if err != nil {
 		return nil, err
@@ -220,4 +220,28 @@ func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDeta
 	os.WriteFile(cacheFilePath, data, 0644)
 
 	return &new_route_function, nil
+}
+
+func CreateBaseStruct(argmap map[string]string) string {
+	out := strings.Builder{}
+
+	out.WriteString("struct{")
+
+	for key, val := range argmap {
+		out.WriteString("\n        Arg_")
+		out.WriteString(key)
+		out.WriteString(" ")
+		out.WriteString(val)
+		out.WriteString(" `json:\"")
+		out.WriteString(key)
+		out.WriteString("\"`")
+	}
+
+	if len(argmap) == 0 {
+		out.WriteString("    }")
+	} else {
+		out.WriteString("\n    }")
+	}
+
+	return out.String()
 }

@@ -67,22 +67,15 @@ func WriteDBIndexes(root_cache string) {
 
 					field_name := field.Names[0].Name
 
-					indexes_declarations.WriteString("{ Struct_Name: \"")
-					indexes_declarations.WriteString(structName)
-					indexes_declarations.WriteString("\", Field_Name: \"")
-					indexes_declarations.WriteString(field_name)
-					indexes_declarations.WriteString("\", IsUnique: ")
+					out := "{ Struct_Name: \"" + structName + "\", Field_Name: \"" + field_name + "\", IsUnique: "
 
 					if is_unique {
-						indexes_declarations.WriteString("true, JsonKey: \"")
+						out += "true, JsonKey: \"" + json_key
 					} else {
-						indexes_declarations.WriteString("false, JsonKey: \"")
+						out += "false, JsonKey: \"" + json_key
 					}
 
-					indexes_declarations.WriteString(json_key)
-					indexes_declarations.WriteString("\", Tag: \"")
-					indexes_declarations.WriteString(strings.ReplaceAll(tagValue, "\"", "\\\""))
-					indexes_declarations.WriteString("\" }, ")
+					out += "\", Tag: \"" + strings.ReplaceAll(tagValue, "\"", "\\\"") + "\" }, "
 				}
 			}
 		}

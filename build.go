@@ -22,12 +22,6 @@ func BuildProject(root string) error {
 	all_imports := []string{}
 
 	for _, file_path := range code_files {
-		// err := DeferrModify(root + "/.sonor/" + file_path)
-
-		// if err != nil {
-		//     return err
-		// }
-		
 		if strings.HasPrefix(file_path, "routes/") {
 			err := ErrorWrap(root, file_path)
 

@@ -1,42 +1,66 @@
 package main
 
 import (
+	"errors"
 	"go/ast"
+	"go/importer"
 	"go/parser"
 	"go/token"
+	"go/types"
+	"os"
 	"strings"
-	"uuid"
 )
 
-func ErrorWrap(root string, rel_path string) error {
-	return nil
+var current_file_set *token.FileSet
+
+func ErrorWrap(root string, rel_path string) (out_err error) {
 	original_path := root + "/" + rel_path
 	build_path := root + "/.sonor/" + rel_path
 
-	fset := token.NewFileSet()
+	current_file_set = token.NewFileSet()
 
-	file_ast, err := parser.ParseFile(fset, original_path, nil, 0)
-
-	if err != nil {
-		return err
-	}
-
-	import_aliases, err := sonorImports(file_ast, GetProjectPackageName(root + "/go.mod"))
+	file_ast, err := parser.ParseFile(current_file_set, original_path, nil, 0)
 
 	if err != nil {
 		return err
 	}
 
-	_, _ = build_path, import_aliases
+	info := &types.Info{
+		Defs:  map[*ast.Ident]types.Object{},
+		Uses:  map[*ast.Ident]types.Object{},
+		Types: map[ast.Expr]types.TypeAndValue{},
+	}
+
+	cfg := &types.Config{Importer: importer.Default()}
+
+	_, err = cfg.Check("pkg", current_file_set, []*ast.File{file_ast}, info)
+
+	if err != nil {
+		return err
+	}
 
 	patches := []Patch{}
 
 	ast.Inspect(file_ast, func(node ast.Node) bool {
 		switch n := node.(type) {
 			case *ast.FuncLit:
-				patches = append(patches, EW_Patch_FN_Naked_Returns(n.Type.Results)...)
+				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info)
+
+				if err != nil {
+					out_err = err
+					return false
+				}
+
+				patches = append(patches, out...)
 			case *ast.FuncDecl:
-				patches = append(patches, EW_Patch_FN_Naked_Returns(n.Type.Results)...)
+				out, err := EW_Patch_FN_Naked_Returns(n.Type.Results, info)
+
+				if err != nil {
+					out_err = err
+					return false
+				}
+
+				patches = append(patches, out...)
 		}
 
 		return true
@@ -45,24 +69,25 @@ func ErrorWrap(root string, rel_path string) error {
 	ast.Inspect(file_ast, func(node ast.Node) bool {
 		switch n := node.(type) {
 			case *ast.BlockStmt:
-				patches = append(patches, EW_Statements(n.List, import_aliases)...)
+				patches = append(patches, EW_Statements(n.List, info)...)
 			case *ast.CaseClause:
-				patches = append(patches, EW_Statements(n.Body, import_aliases)...)
+				patches = append(patches, EW_Statements(n.Body, info)...)
 			case *ast.CommClause:
-				patches = append(patches, EW_Statements(n.Body, import_aliases)...)
+				patches = append(patches, EW_Statements(n.Body, info)...)
 		}
 
 		return true
 	})
 
-	panic("AHHH")
+	databytes, _ := os.ReadFile(original_path)
+
+	os.WriteFile(build_path, []byte(ApplyPatches(string(databytes), patches)), 0644)
 
 	return nil
 }
 
-func EW_Statements(statements []ast.Stmt, import_aliases map[string]bool) []Patch {
+func EW_Statements(statements []ast.Stmt, info *types.Info) []Patch {
 	out := []Patch{}
-	
 
 	for _, s := range statements {
 		statement, is_assign := s.(*ast.AssignStmt)
@@ -73,53 +98,130 @@ func EW_Statements(statements []ast.Stmt, import_aliases map[string]bool) []Patc
 
 		error_names := []string{}
 
-		for _, lh_item := range statement.Lhs {
-			expr, is_select_expr := lh_item.(*ast.SelectorExpr)
+		intermediate_patches := []Patch{}
 
-			if !is_select_expr {
+		for i, lh_item := range statement.Lhs {
+			ident, ok := lh_item.(*ast.Ident)
+
+			if !ok {
 				continue
 			}
 
-			ident_sonor, is_ident := expr.X.(*ast.Ident)
+			if ident.String() == "_" && EW_RHS_Is_Error(info, statement, i) {
+				var_name := "sonerr_" + RandomHex(16)
 
-			if !is_ident && !import_aliases[ident_sonor.Name] {
-				continue
-			}
+				error_names = append(error_names, var_name)
 
-			if expr.Sel.Name == "Error" {
-				random_name := "__serr_" + uuid.NewV4().String()[:8]
-
-				error_names = append(error_names, random_name)
-
-				out = append(out, Patch{
-					Insert_Index: int(expr.Pos()),
-					OverWriteIndex: int(expr.End()),
-					Data: random_name,
+				intermediate_patches = append(intermediate_patches, Patch{
+					Insert_Index: EW_Offset(ident.Pos()),
+					Overwrite: 1,
+					Data: var_name,
 				})
 			}
 		}
 
+		if len(error_names) == 0 {
+			continue
+		}
 
 		out = append(out, Patch{
-			Insert_Index: int(statement.Pos()),
+			Insert_Index: EW_Offset(statement.Pos()),
 			Data: ";var " + strings.Join(error_names, ",") + " error;",
 		})
+
+		out = append(out, intermediate_patches...)
+
+		for _, name := range error_names {
+				out = append(out, Patch{
+				Insert_Index: EW_Offset(statement.End()),
+				Data: ";if " + name + " != nil {sonerr_out_return = " + name + ";return};",
+			})
+		}
 	}
 
 	return out
 }
 
-func EW_Patch_FN_Naked_Returns(field_list *ast.FieldList) (out []Patch) {
+func EW_Patch_FN_Naked_Returns(field_list *ast.FieldList, info *types.Info) (out []Patch, err error) {
 	if len(field_list.List) != 0 && len(field_list.List[0].Names) != 0 {
 		return
 	}
 
-	for _, field := range field_list.List {
-		out = append(out, Patch{
-			Insert_Index: int(field.Pos()),
-			Data: "_ ",
-		})
+	found_error := false
+	needs_parens := field_list.Opening == token.NoPos
+
+	for i, field := range field_list.List {
+		is_error := EW_Field_Is_Error(info, field) || (EW_Field_Is_Any(info, field) && i == len(field_list.List) - 1)
+
+		if is_error {
+			if found_error {
+				return nil, errors.New("function cannot have 2 error returns")
+			}
+
+			found_error = true
+		}
+
+		name := "_ "
+
+		if is_error {
+			name = "sonerr_out_return "
+		}
+
+		if needs_parens {
+			out = append(out,
+				Patch{ Insert_Index: EW_Offset(field.Pos()), Data: "(" + name,},
+				Patch{ Insert_Index: EW_Offset(field.End()), Data: ")" },
+			)
+		} else {
+			out = append(out, Patch{ Insert_Index: EW_Offset(field.Pos()), Data: name })
+		}
 	}
 
 	return
+}
+
+var ew_error_type = types.Universe.Lookup("error").Type()
+
+func EW_RHS_Is_Error(info *types.Info, stmt *ast.AssignStmt, i int) bool {
+    if len(stmt.Rhs) != 1 {
+        return i < len(stmt.Rhs) && types.Identical(info.Types[stmt.Rhs[i]].Type, ew_error_type)
+    }
+
+    t := info.Types[stmt.Rhs[0]].Type
+
+    if tup, ok := t.(*types.Tuple); ok {
+        return i < tup.Len() && types.Identical(tup.At(i).Type(), ew_error_type)
+    }
+
+    return i == 0 && types.Identical(t, ew_error_type)
+}
+
+func EW_Field_Is_Error(info *types.Info, field *ast.Field) bool {
+    if field.Type == nil {
+        return false
+    }
+
+    t := info.Types[field.Type].Type
+
+    return t != nil && types.Identical(t, ew_error_type)
+}
+
+func EW_Field_Is_Any(info *types.Info, field *ast.Field) bool {
+	if field.Type == nil {
+		return false
+	}
+
+	t := info.TypeOf(field.Type)
+
+	if t == nil {
+		return false
+	}
+
+	iface, ok := t.Underlying().(*types.Interface)
+
+	return ok && iface.NumMethods() == 0
+}
+
+func EW_Offset(pos token.Pos) int {
+	return current_file_set.Position(pos).Offset
 }

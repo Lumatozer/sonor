@@ -105,7 +105,6 @@ func main() {
 }
 
 func project_init(root string) {
-	os.RemoveAll(root + "/routes")
 	os.Mkdir(root+"/routes", 0755)
 
 	os.RemoveAll(root + "/sonor")

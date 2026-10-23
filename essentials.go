@@ -1,11 +1,12 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"bufio"
@@ -54,68 +55,6 @@ func GetModuleName(root string) string {
 	}
 
 	return ""
-}
-
-func CreateBaseStruct(argmap map[string]string) string {
-	out := strings.Builder{}
-
-	out.WriteString("struct{")
-
-	for key, val := range argmap {
-		out.WriteString("\n        Arg_")
-		out.WriteString(key)
-		out.WriteString(" ")
-		out.WriteString(val)
-		out.WriteString(" `json:\"")
-		out.WriteString(key)
-		out.WriteString("\"`")
-	}
-
-	if len(argmap) == 0 {
-		out.WriteString("    }")
-	} else {
-		out.WriteString("\n    }")
-	}
-
-	return out.String()
-}
-
-func CopyProjectToCache(root string) {
-	src := root
-	dst := root + "/.sonor"
-
-	filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".sonor") {
-			return filepath.SkipDir
-		}
-
-		rel, _ := filepath.Rel(src, path)
-		target := filepath.Join(dst, rel)
-
-		if d.IsDir() {
-			return os.MkdirAll(target, 0755)
-		}
-
-		data, err := os.ReadFile(path)
-
-		if err != nil {
-			return err
-		}
-
-		if d.Name() == "go.mod" {
-			data, err = adjustReplacePaths(data, path)
-
-			if err != nil {
-				return err
-			}
-		}
-
-		return os.WriteFile(target, data, 0644)
-	})
 }
 
 func adjustReplacePaths(modBytes []byte, modPath string) ([]byte, error) {
@@ -228,7 +167,7 @@ func hasMiddleware(file *ast.File, sonorNames map[string]bool) bool {
 	ast.Inspect(file, func(node ast.Node) bool {
 		fn, ok := node.(*ast.FuncDecl)
 
-		if !ok || !isMiddleware(fn) {
+		if !(ok && fn.Name.Name == "Middleware" && fn.Type.Results == nil && fn.Type.Params.NumFields() == 1) {
 			return true
 		}
 
@@ -238,10 +177,6 @@ func hasMiddleware(file *ast.File, sonorNames map[string]bool) bool {
 	})
 
 	return found
-}
-
-func isMiddleware(fn *ast.FuncDecl) bool {
-	return fn.Name.Name == "Middleware" && fn.Type.Results == nil && fn.Type.Params.NumFields() == 1
 }
 
 func isSonorRequest(expr ast.Expr, sonorNames map[string]bool) bool {
@@ -291,31 +226,48 @@ func UnzipBytes(zipData []byte, destDir string) error {
 	return nil
 }
 
-type Patch struct {
-	Insert_Index int
-	Data string
-	OverWrite int
-	OverWriteIndex int // overwrite till index N
+func CopyProjectToCache(root string) {
+	src := root
+	dst := root + "/.sonor"
+
+	filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".sonor") {
+			return filepath.SkipDir
+		}
+
+		rel, _ := filepath.Rel(src, path)
+		target := filepath.Join(dst, rel)
+
+		if d.IsDir() {
+			return os.MkdirAll(target, 0755)
+		}
+
+		data, err := os.ReadFile(path)
+
+		if err != nil {
+			return err
+		}
+
+		if d.Name() == "go.mod" {
+			data, err = adjustReplacePaths(data, path)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		return os.WriteFile(target, data, 0644)
+	})
 }
 
-func ApplyPatches(input string, patches []Patch) string {
-	out := strings.Builder{}
+func RandomHex(n int) string {
+    b := make([]byte, n)
 
-	slices.SortFunc(patches, func(a Patch, b Patch) int {
-		if a.Insert_Index > b.Insert_Index {
-			return 1
-		} else if a.Insert_Index < b.Insert_Index {
-			return -1
-		} else {
-			return 0
-		}
-	})
+    rand.Read(b)
 
-	processed_all_before := 0
-
-	for _, p := range patches {
-		out.WriteString(input[processed_all_before:p.Insert_Index])
-	}
-
-	return out.String()
+    return hex.EncodeToString(b)
 }
