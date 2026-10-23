@@ -254,21 +254,20 @@ if [[ ! -f "$PROJECT_DIR/go.mod" ]]; then
     fi
 fi
 
-if [[ -d "$PROJECT_DIR/placeholders" ]]; then
-    PLACEHOLDERS_DIR="$PROJECT_DIR/placeholders"
-elif [[ -d "$PROJECT_DIR/../placeholders" ]]; then
-    PLACEHOLDERS_DIR="$(cd "$PROJECT_DIR/../placeholders" && pwd -P)"
-else
-    die "Placeholders folder could not be found anywhere relative to $PROJECT_DIR"
-fi
-
 CACHE_DIR="$PROJECT_DIR/cache"
 ARCHIVE_PATH="$CACHE_DIR/placeholders_sonor.zip"
 
 mkdir -p "$CACHE_DIR" || die "Could not create cache directory: $CACHE_DIR"
-rm -f "$ARCHIVE_PATH" || die "Could not remove stale archive: $ARCHIVE_PATH"
 
-( cd "$PLACEHOLDERS_DIR" && zip -qr "$ARCHIVE_PATH" . ) || die "Failed to create compressed build cache archive."
+if [[ ! -f "$PROJECT_DIR/scripts/zip_placeholders.sh" ]]; then
+    die "Missing zip script: $PROJECT_DIR/scripts/zip_placeholders.sh"
+fi
+
+( cd "$PROJECT_DIR" && bash scripts/zip_placeholders.sh ) || die "Failed to create compressed build cache archive."
+
+if [[ ! -f "$ARCHIVE_PATH" ]]; then
+    die "Archive was not produced: $ARCHIVE_PATH"
+fi
 
 printf 'Building %s from %s...\n' "$BINARY_NAME" "$PROJECT_DIR"
 

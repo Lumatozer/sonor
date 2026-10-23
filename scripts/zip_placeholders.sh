@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 if [ -f "go.mod" ]; then
     S="placeholders"
     ROOT="."
@@ -13,5 +15,12 @@ fi
 mkdir -p "$ROOT/cache"
 
 ABS_ROOT=$(cd "$ROOT" && pwd)
+OUT="$ABS_ROOT/cache/placeholders_sonor.zip"
 
-(cd "$S" && zip -qr "$ABS_ROOT/cache/placeholders_sonor.zip" . -x "go.mod")
+rm -f "$OUT"
+
+(cd "$S" && zip -qr "$OUT" . -x "go.mod" "./go.mod")
+
+if zipinfo -1 "$OUT" | grep -qx "go.mod"; then
+    echo "FAIL: go.mod still in archive" && exit 1
+fi
