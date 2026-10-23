@@ -109,6 +109,10 @@ func BuildProject(root string) error {
 	sonor_body.WriteString(`
 		func make_route_wrapper(route_function func(any) any, route_parser_function func(io.ReadCloser)(any, error), middlewares []func(*sonor_structs.Request)) func(http.ResponseWriter, *http.Request) {
 			return func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+				w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "*")
+				w.Header().Set("Access-Control-Max-Age", "86400")
 				w.Header().Set("Content-Type", "application/json")
 
 				if r.Method != http.MethodPost && r.Method != http.MethodOptions {
@@ -122,12 +126,13 @@ func BuildProject(root string) error {
 				bodyReader := r.Body
 				defer bodyReader.Close()
 
-				var payload any
-				var err error
-
-				if r.Method != http.MethodOptions {
-					payload, err = route_parser_function(bodyReader)
+				if r.Method == http.MethodOptions {
+					w.WriteHeader(http.StatusOK)
+					json.NewEncoder(w).Encode(true)
+					return 
 				}
+
+				payload, err := route_parser_function(bodyReader)
 
 				if err != nil {
 					w.WriteHeader(http.StatusInternalServerError)
