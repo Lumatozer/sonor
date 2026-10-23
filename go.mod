@@ -1,4 +1,4 @@
-module sonor
+module sonor_project
 
 go 1.27.0
 

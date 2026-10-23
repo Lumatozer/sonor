@@ -14,4 +14,4 @@ mkdir -p "$ROOT/cache"
 
 ABS_ROOT=$(cd "$ROOT" && pwd)
 
-(cd "$S" && zip -qr "$ABS_ROOT/cache/placeholders_sonor.zip" .)
+(cd "$S" && zip -qr "$ABS_ROOT/cache/placeholders_sonor.zip" . -x "go.mod")
