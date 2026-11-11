@@ -111,11 +111,7 @@ func project_init(root string) {
 
 	UnzipPlaceholders(placeholders_zip_bytes, root + "/sonor")
 
-	cmd := exec.Command("go", "fmt", "./...")
-	cmd.Dir = root
-	cmd.Run()
-
-	cmd = exec.Command("go", "mod", "tidy")
+	cmd := exec.Command("go", "mod", "tidy")
 	cmd.Dir = root
 	cmd.Run()
 
