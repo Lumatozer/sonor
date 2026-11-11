@@ -203,7 +203,15 @@ func GenerateMutatedRouteFile(root string, rel_path string) (*RouteReferenceDeta
 
 	out.WriteString(")")
 
-	out.WriteString("\n\n    return out\n}")
+	out.WriteString(`
+	
+	if err, ok := out.(error); ok {
+		return map[string]any{"error": err.Error(), "data": map[any]any{}}
+	}
+
+	`)
+
+	out.WriteString("\n\n    "+`return map[string]any{"error": "", "data": out}`+"\n}")
 
 	data = append(data, []byte("\n\n"+out.String())...)
 
