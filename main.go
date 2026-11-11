@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 //go:generate bash scripts/zip_placeholders.sh
@@ -111,9 +112,13 @@ func project_init(root string) {
 
 	UnzipPlaceholders(placeholders_zip_bytes, root + "/sonor")
 
-	f, _ := os.OpenFile(root + "/.gitignore", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	bytes, _ := os.ReadFile(root + "/.gitignore")
 
-	f.WriteString("\n.sonor/\n")
+	if !strings.Contains(string(bytes), ".sonor/") {
+		f, _ := os.OpenFile(root + "/.gitignore", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+
+		f.WriteString("\n.sonor/\n")
+	}
 
 	cmd := exec.Command("go", "mod", "tidy")
 	cmd.Dir = root
