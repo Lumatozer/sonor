@@ -11,11 +11,24 @@ import (
 	"strings"
 )
 
+type dbtable struct {
+	Struct_Name    string
+	Indexes        []dbindex
+}
+
+type dbindex struct {
+	Struct_Name    string
+	Field_Name     string
+	IsUnique       bool
+	JsonKey        string
+	Tag            string
+}
+
 func WriteDBIndexes(root_cache string) {
-	indexes_declarations := strings.Builder{}
+	tables := []dbtable{}
 
 	_ = filepath.WalkDir(root_cache, func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.Contains(path, "/sonor") {
 			return nil
 		}
 
@@ -43,6 +56,12 @@ func WriteDBIndexes(root_cache string) {
 
 				structName := typeSpec.Name.Name
 
+				if !strings.Contains(structName, "DB_") {
+					continue
+				}
+
+				this_table := dbtable{Struct_Name: structName}
+
 				for _, field := range structType.Fields.List {
 					if len(field.Names) == 0 || len(field.Names) > 1 || field.Tag == nil {
 						continue
@@ -67,18 +86,16 @@ func WriteDBIndexes(root_cache string) {
 
 					field_name := field.Names[0].Name
 
-					out := "{ Struct_Name: \"" + structName + "\", Field_Name: \"" + field_name + "\", IsUnique: "
-
-					if is_unique {
-						out += "true, JsonKey: \"" + json_key
-					} else {
-						out += "false, JsonKey: \"" + json_key
-					}
-
-					out += "\", Tag: \"" + strings.ReplaceAll(tagValue, "\"", "\\\"") + "\" }, "
-
-					indexes_declarations.WriteString(out)
+					this_table.Indexes = append(this_table.Indexes, dbindex{
+						Struct_Name: structName,
+						Field_Name: field_name,
+						IsUnique: is_unique,
+						JsonKey: json_key,
+						Tag: tagValue,
+					})
 				}
+
+				tables = append(tables, this_table)
 			}
 		}
 
@@ -87,9 +104,14 @@ func WriteDBIndexes(root_cache string) {
 
 	out_file_data := strings.Builder{}
 	out_file_data.WriteString(`
-	package sonor_indexes
+	package sonor_db_tables
 
-	type Sonor_Index struct {
+	type Sonor_DB_Table struct {
+		Struct_Name    string
+		Indexes        []Sonor_DB_Index
+	}
+
+	type Sonor_DB_Index struct {
 		Struct_Name    string
 		Field_Name     string
 		IsUnique       bool
@@ -97,12 +119,30 @@ func WriteDBIndexes(root_cache string) {
 		Tag            string
 	}
 
-	func GetIndexes() []Sonor_Index {
-		return []Sonor_Index{`)
+	func GetTables() []Sonor_DB_Table {
+		return []Sonor_DB_Table{`)
 
-	out_file_data.WriteString(indexes_declarations.String())
+	for _, table := range tables {
+		out_file_data.WriteString(string("{ Struct_Name: \"" + table.Struct_Name + "\", Indexes: []Sonor_DB_Index{"))
+		for _, index := range table.Indexes {
+			out_file_data.WriteString(string("{ Field_Name: \"" + index.Field_Name + "\", Struct_Name: \"" + table.Struct_Name  + "\", JsonKey: \"" + index.JsonKey + "\", Tag: \"" + strings.ReplaceAll(index.Tag, "\"", "\\\"") + "\", IsUnique: " + strconv.FormatBool(index.IsUnique) + "}, "))
+		}
+		out_file_data.WriteString("}},")
+	}
 
 	out_file_data.WriteString("}\n}")
 
-	os.WriteFile(root_cache+"/sonor/sonor_indexes/indexes.go", []byte(out_file_data.String()), 0644)
+	out_file_data.WriteString(`
+	func GetIndexes() []Sonor_DB_Index {
+		all_indexes := []Sonor_DB_Index{}
+
+		for _, table := range GetTables() {
+			all_indexes = append(all_indexes, table.Indexes...)
+		}
+
+		return all_indexes
+	}
+	`)
+
+	os.WriteFile(root_cache+"/sonor/sonor_tables/tables.go", []byte(out_file_data.String()), 0644)
 }
